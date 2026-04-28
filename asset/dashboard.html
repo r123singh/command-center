@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>🛩️ Airplane Simulation Dashboard</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+    <!-- <style>dark mutli-color theme giving a dynamic realtime feel -->
+    <style>
+        :root {
+            --bg-primary: #000000;
+            --bg-secondary: #001a1a;
+            --bg-tertiary: #002b2b;
+            --text-primary: #00ff9d;
+            --text-secondary: #00ccbb;
+            --accent-primary: #00ff9d;
+            --accent-secondary: #0fa;
+            --danger: #ff3366;
+            --warning: #ffaa00;
+            --success: #00ff9d;
+            --border-radius: 2px;
+            --spacing-sm: 8px;
+            --spacing-md: 16px;
+            --spacing-lg: 24px;
+            --grid-line: rgba(0, 255, 157, 0.1);
+        }
+
+        @font-face {
+            font-family: 'VT323';
+            src: url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+        }
+
+        @keyframes gridAnimation {
+            0% {
+                background-position: 0 0;
+            }
+
+            100% {
+                background-position: 50px 50px;
+            }
+        }
+
+        @keyframes terminalBlink {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0;
+            }
+        }
+
+        @keyframes scanEffect {
+            0% {
+                transform: translateY(-100%);
+            }
+
+            100% {
+                transform: translateY(100%);
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'VT323', monospace;
+            text-transform: uppercase;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow-x: hidden;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            background-image:
+                linear-gradient(var(--grid-line) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 50px 50px;
+            animation: gridAnimation 15s linear infinite;
+        }
+
+        .dashboard {
+            background-color: rgba(0, 26, 26, 0.9);
+            border: 2px solid var(--accent-primary);
+            box-shadow: 0 0 20px var(--accent-primary);
+            padding: var(--spacing-lg);
+            margin: var(--spacing-lg);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .dashboard::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent-primary), transparent);
+            animation: scanEffect 2s linear infinite;
+        }
+
+        .dashboard-header {
+            background-color: var(--bg-tertiary);
+            padding: var(--spacing-md);
+            border-radius: var(--border-radius);
+            margin-bottom: var(--spacing-lg);
+        }
+
+        .dashboard-header h1 {
+            margin: 0;
+            font-size: 2em;
+            color: var(--text-primary);
+        }
+
+        .dashboard-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: var(--spacing-lg);
+            padding: var(--spacing-md);
+            width: 100%;
+        }
+
+        .stats-section {
+            background-color: var(--bg-tertiary);
+            padding: var(--spacing-lg);
+            border-radius: var(--border-radius);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
+        .stat-item {
+            background: linear-gradient(145deg, var(--bg-tertiary), var(--bg-secondary));
+            border: 1px solid var(--accent-primary);
+            padding: var(--spacing-md);
+            margin-bottom: var(--spacing-md);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-item::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: var(--accent-primary);
+            animation: scanEffect 2s linear infinite;
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.9em;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            color: var(--accent-primary);
+            font-size: 1.8em;
+            text-shadow: 0 0 5px var(--accent-primary);
+        }
+
+        .heatmap-section {
+            background-color: var(--bg-tertiary);
+            padding: var(--spacing-lg);
+            border-radius: var(--border-radius);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
+        .heatmap-container {
+            width: 100%;
+            max-width: 100%;
+            height: 60vh;
+            border-radius: var(--border-radius);
+            overflow: hidden;
+        }
+
+        .heatmap-controls {
+            display: flex;
+            gap: var(--spacing-md);
+            margin-top: var(--spacing-md);
+        }
+
+        .heatmap-controls button {
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            border: none;
+            padding: var(--spacing-sm) var(--spacing-md);
+            border-radius: var(--border-radius);
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .heatmap-controls button:hover {
+            background-color: var(--accent-secondary);
+        }
+
+        .heatmap-info {
+            width: 100%;
+            max-width: 100%;
+            overflow-wrap: break-word;
+            word-wrap: break-word;
+        }
+
+        .heatmap-legend {
+            display: flex;
+            flex-direction: row;
+            gap: var(--spacing-md);
+            margin-top: var(--spacing-md);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .legend-item {
+            padding: var(--spacing-md);
+            border-radius: var(--border-radius);
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .legend-item:hover {
+            background-color: var(--accent-secondary);
+        }
+
+        .legend-item:active {
+            background-color: var(--danger);
+        }
+
+        .flight-history-section {
+            background-color: var(--bg-tertiary);
+            padding: var(--spacing-lg);
+            border-radius: var(--border-radius);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
+        .history-list {
+            background-color: var(--bg-secondary);
+            padding: var(--spacing-md);
+            border-radius: var(--border-radius);
+            max-height: 400px;
+            overflow-y: auto;
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
+        .history-list ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .history-list li {
+            padding: var(--spacing-md);
+            border-bottom: 1px solid var(--accent-primary);
+            color: var(--text-secondary);
+            transition: all 0.3s ease;
+        }
+
+        .history-list li:hover {
+            background-color: var(--bg-tertiary);
+            color: var(--accent-primary);
+            text-shadow: 0 0 5px var(--accent-primary);
+        }
+
+        .search-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: var(--spacing-md);
+            width: 100%;
+            justify-content: center;
+            align-items: center;
+            margin-top: var(--spacing-md);
+            margin-bottom: var(--spacing-md);
+            margin-left: var(--spacing-md);
+            margin-right: var(--spacing-md);
+        }
+
+        .search-form input,
+        .search-form button {
+            width: 100%;
+            min-width: 0;
+        }
+
+        .search-form input {
+            background-color: var(--bg-tertiary);
+            color: var(--accent-primary);
+            border: 1px solid var(--accent-primary);
+            padding: var(--spacing-md);
+            border-radius: var(--border-radius);
+            margin-bottom: var(--spacing-md);
+        }
+
+        .search-form input:focus {
+            outline: none;
+            box-shadow: 0 0 10px var(--accent-primary);
+        }
+
+        .search-form button {
+            background-color: var(--bg-tertiary);
+            color: var(--accent-primary);
+            border: 1px solid var(--accent-primary);
+            padding: var(--spacing-md);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .search-form button:hover {
+            background-color: var(--accent-primary);
+            color: var(--bg-primary);
+            box-shadow: 0 0 10px var(--accent-primary);
+        }
+
+        .search-form button::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: var(--accent-primary);
+            animation: scanEffect 2s linear infinite;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            background-color: var(--bg-secondary);
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background-color: var(--accent-primary);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background-color: var(--accent-secondary);
+        }
+
+        /* Emergency states */
+        .emergency-alert {
+            background-color: rgba(255, 51, 102, 0.2);
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            text-shadow: 0 0 5px var(--danger);
+        }
+
+        .warning-alert {
+            background-color: rgba(255, 170, 0, 0.2);
+            border: 1px solid var(--warning);
+            color: var(--warning);
+            text-shadow: 0 0 5px var(--warning);
+        }
+
+        /* Make tables and lists responsive */
+        table,
+        ul {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: auto;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+
+        table {
+            border: 1px solid var(--accent-primary);
+            background-color: var(--bg-tertiary);
+        }
+
+        th,
+        td {
+            border: 1px solid var(--accent-primary);
+            padding: var(--spacing-md);
+            color: var(--text-primary);
+        }
+
+        th {
+            background-color: var(--bg-secondary);
+            color: var(--accent-primary);
+            text-shadow: 0 0 5px var(--accent-primary);
+        }
+
+        /* Adjust flight details */
+        .flight-details {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+            word-wrap: break-word;
+        }
+
+        /* Make headings responsive */
+        h1,
+        h2,
+        h3 {
+            width: 100%;
+            max-width: 100%;
+            overflow-wrap: break-word;
+            word-wrap: break-word;
+            hyphens: auto;
+        }
+
+        /* Adjust airport lists */
+        .airport-congestion ul,
+        .crowded-airports ul {
+            padding-left: var(--spacing-md);
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
+        /* Responsive text content */
+        p {
+            width: 100%;
+            max-width: 100%;
+            overflow-wrap: break-word;
+            word-wrap: break-word;
+        }
+
+        .landing-predictions-section {
+            background-color: var(--bg-tertiary);
+            padding: var(--spacing-lg);
+            border-radius: var(--border-radius);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
+        .landing-predictions-info {
+            width: 100%;
+            max-width: 100%;
+            overflow-wrap: break-word;
+            word-wrap: break-word;
+        }
+
+        .airport-congestion {
+            background-color: var(--bg-secondary);
+            padding: var(--spacing-md);
+            border-radius: var(--border-radius);
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .crowded-airports {
+            background-color: var(--bg-secondary);
+            padding: var(--spacing-md);
+            border-radius: var(--border-radius);
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .landing-predictions-list {
+            background-color: var(--bg-secondary);
+            padding: var(--spacing-md);
+            border-radius: var(--border-radius);
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .landing-predictions-list ul,
+        li {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .landing-predictions-list li {
+            padding: var(--spacing-md);
+            border-bottom: 1px solid var(--accent-primary);
+            color: var(--text-secondary);
+            transition: all 0.3s ease;
+        }
+
+        .landing-predictions-list li:hover {
+            background-color: var(--bg-tertiary);
+            color: var(--accent-primary);
+            text-shadow: 0 0 5px var(--accent-primary);
+        }
+
+        .airport-congestion ul,
+        li {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .airport-congestion li {
+            padding: var(--spacing-md);
+            border-bottom: 1px solid var(--accent-primary);
+            color: var(--text-secondary);
+            transition: all 0.3s ease;
+        }
+
+        .airport-congestion li:hover {
+            background-color: var(--bg-tertiary);
+            color: var(--accent-primary);
+            text-shadow: 0 0 5px var(--accent-primary);
+        }
+
+        .crowded-airports ul,
+        li {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .crowded-airports li {
+            padding: var(--spacing-md);
+            border-bottom: 1px solid var(--accent-primary);
+            color: var(--text-secondary);
+            transition: all 0.3s ease;
+        }
+
+        .crowded-airports li:hover {
+            background-color: var(--bg-tertiary);
+            color: var(--accent-primary);
+            text-shadow: 0 0 5px var(--accent-primary);
+        }
+
+        .flight-search-section {
+            display: flex;
+            flex-direction: column;
+            gap: var(--spacing-md);
+            margin-left: var(--spacing-md);
+            margin-right: var(--spacing-md);
+            padding: var(--spacing-md);
+            border-radius: var(--border-radius);
+            background-color: var(--bg-secondary);
+            max-width: 100%;
+            overflow-x: hidden;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+
+        .search-button {
+            background-color: var(--bg-tertiary);
+            color: var(--accent-primary);
+            border: 1px solid var(--accent-primary);
+            padding: var(--spacing-md);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .search-button:hover {
+            background-color: var(--accent-primary);
+            color: var(--bg-primary);
+            box-shadow: 0 0 10px var(--accent-primary);
+        }
+
+        .search-button::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: var(--accent-primary);
+            animation: scanEffect 2s linear infinite;
+        }
+
+        .clear-button {
+            background-color: var(--danger);
+            color: white;
+            border: none;
+            padding: var(--spacing-md);
+            border-radius: var(--border-radius);
+        }
+
+        .clear-button:hover {
+            background-color: var(--danger-secondary);
+        }
+
+        .history-controls {
+            display: flex;
+            flex-direction: row;
+            gap: var(--spacing-md);
+            justify-content: center;
+            align-items: center;
+            margin-top: var(--spacing-md);
+            margin-bottom: var(--spacing-md);
+            margin-left: var(--spacing-md);
+            margin-right: var(--spacing-md);
+        }
+
+        .history-control-button {
+            background-color: var(--bg-tertiary);
+            color: var(--accent-primary);
+            border: 1px solid var(--accent-primary);
+            padding: var(--spacing-md);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .history-control-button:hover {
+            background-color: var(--accent-primary);
+            color: var(--bg-primary);
+            box-shadow: 0 0 10px var(--accent-primary);
+        }
+
+        .history-control-button:active {
+            background-color: var(--danger);
+        }
+
+        .history-control-button.active {
+            background-color: var(--danger);
+        }
+
+        /* Add new styles for the command center banner */
+        @keyframes neonPulse {
+            0% {
+                opacity: 0.8;
+                text-shadow: 0 0 7px #fff, 0 0 10px #fff, 0 0 21px #fff, 0 0 42px #0fa, 0 0 82px #0fa, 0 0 92px #0fa, 0 0 102px #0fa, 0 0 151px #0fa;
+            }
+
+            50% {
+                opacity: 1;
+                text-shadow: 0 0 7px #fff, 0 0 10px #fff, 0 0 21px #fff, 0 0 42px #0fa, 0 0 82px #0fa, 0 0 92px #0fa, 0 0 102px #0fa, 0 0 151px #0fa;
+            }
+
+            100% {
+                opacity: 0.8;
+                text-shadow: 0 0 7px #fff, 0 0 10px #fff, 0 0 21px #fff, 0 0 42px #0fa, 0 0 82px #0fa, 0 0 92px #0fa, 0 0 102px #0fa, 0 0 151px #0fa;
+            }
+        }
+
+        @keyframes scanline {
+            0% {
+                transform: translateY(-100%);
+            }
+
+            100% {
+                transform: translateY(100%);
+            }
+        }
+
+        @keyframes blink {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.3;
+            }
+        }
+
+        .command-center-banner {
+            background: linear-gradient(180deg, var(--bg-primary), var(--bg-secondary));
+            border: 2px solid var(--accent-primary);
+            padding: var(--spacing-lg);
+            margin-bottom: var(--spacing-lg);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .command-center-banner::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent-primary), transparent);
+            animation: scanEffect 2s linear infinite;
+        }
+
+        .command-center-title {
+            font-size: 3em;
+            color: var(--accent-primary);
+            text-align: center;
+            letter-spacing: 4px;
+            text-shadow: 0 0 10px var(--accent-primary);
+            margin: 0;
+        }
+
+        .neon-airplane {
+            color: var(--accent-primary);
+            text-shadow: 0 0 5px var(--accent-primary);
+            animation: terminalBlink 2s ease-in-out infinite;
+        }
+
+        .command-center-subtitle {
+            color: #0fa;
+            text-align: center;
+            font-size: 1em;
+            margin-top: var(--spacing-sm);
+            opacity: 0.8;
+        }
+
+        /* Add progress overlay styles */
+        .progress-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        .progress-content {
+            width: 80%;
+            max-width: 600px;
+            text-align: center;
+        }
+
+        .progress-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.5em;
+            color: var(--accent-primary);
+            text-shadow: 0 0 10px var(--accent-primary);
+            margin-bottom: 2rem;
+            animation: neonPulse 1.5s ease-in-out infinite;
+        }
+
+        .progress-ascii-art {
+            font-family: monospace;
+            color: var(--accent-primary);
+            white-space: pre;
+            margin: 2rem 0;
+            text-shadow: 0 0 5px var(--accent-primary);
+            animation: terminalBlink 2s ease-in-out infinite;
+        }
+
+        .progress-bar-container {
+            width: 100%;
+            height: 30px;
+            background: var(--bg-secondary);
+            border: 2px solid var(--accent-primary);
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, 
+                var(--accent-primary) 0%,
+                var(--accent-secondary) 50%,
+                var(--accent-primary) 100%);
+            background-size: 200% 100%;
+            animation: gradientMove 2s linear infinite;
+            transition: width 0.5s ease-in-out;
+        }
+
+        .progress-text {
+            color: var(--text-primary);
+            margin-top: 1rem;
+            font-size: 1.2em;
+            letter-spacing: 2px;
+            text-shadow: 0 0 5px var(--accent-primary);
+        }
+
+        @keyframes gradientMove {
+            0% { background-position: 100% 0; }
+            100% { background-position: -100% 0; }
+        }
+
+        /* Add loading messages animation */
+        .loading-message {
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        .loading-message.active {
+            opacity: 1;
+        }
+    </style>
+    <!-- add background music play on loop -->
+    <audio id="backgroundMusic" autoplay loop>
+        <source
+            src="https://cdn.pixabay.com/download/audio/2022/03/10/audio_c8b4eda5b4.mp3?filename=command-center-ambience-7103.mp3"
+            type="audio/mpeg">
+        <source
+            src="https://cdn.pixabay.com/download/audio/2021/08/09/audio_88147762c4.mp3?filename=tech-background-7324.mp3"
+            type="audio/mpeg">
+        <source src="command_center.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="dashboard">
+        <div class="command-center-banner">
+            <h1 class="command-center-title">STELLAR COMMAND CENTER</h1>
+            <div class="neon-airplane">
+                ╔══════════════╗
+                ║ __|__ ║
+                ║ --(_)-- ║
+                ║ ▲ ║
+                ║ ___/_\___ ║
+                ╚══════════════╝
+            </div>
+            <p class="command-center-subtitle">[SYSTEM V7.0] - GLOBAL FLIGHT CONTROL</p>
+        </div>
+        <!-- play counter strike style music from online source other than soundjay.com, youtube.com -->
+        <div class="dashboard-content">
+            <div class="stats-section">
+                <h2>Live Flight Statistics</h2>
+                <div class="stat-item">
+                    <span class="stat-label">Total Flights in Air:</span>
+                    <span class="stat-value" id="totalFlights">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Active Emergencies/Diversions:</span>
+                    <span class="stat-value" id="activeEmergencies">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Average Altitude:</span>
+                    <span class="stat-value" id="averageAltitude">0 ft</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Average Speed:</span>
+                    <span class="stat-value" id="averageSpeed">0 mph</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Most Common Departure:</span>
+                    <span class="stat-value" id="mostCommonDeparture">None</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Most Common Arrival:</span>
+                    <span class="stat-value" id="mostCommonArrival">None</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- 
+2. **🌍 Interactive Heatmap of Air Traffic Density**  
+   - Displays hotspots of high flight activity.  
+   - Uses **color-coded intensity** (Red = High traffic, Blue = Low).   -->
+    <div class="heatmap-section">
+        <h2>🌍 Air Traffic Density Heatmap</h2>
+        <div id="heatmap" class="heatmap-container"></div>
+        <div class="heatmap-legend">
+            <span class="legend-item low">Low</span>
+            <span class="legend-item medium">Medium</span>
+            <span class="legend-item high">High</span>
+            <span class="legend-item very-high">Very High</span>
+            <span class="legend-item critical">Critical</span>
+        </div>
+        <div class="heatmap-controls">
+            <button id="zoomInBtn"><i class="fas fa-plus"></i></button>
+            <button id="zoomOutBtn"><i class="fas fa-minus"></i></button>
+            <button id="resetBtn"><i class="fas fa-undo"></i></button>
+        </div>
+        <div class="heatmap-info">
+            <p>Hover over the map to see detailed traffic data.</p>
+            <p>Click on a hotspot to view specific flight information.</p>
+            <p>Zoom in and out to see different levels of detail.</p>
+            <p>Use the legend to understand the color coding.</p>
+            <p>This heatmap provides a visual representation of air traffic density across the globe, helping you
+                understand where the most activity is occurring.</p>
+        </div>
+    </div>
+
+    <!-- 3. **📅 Flight History & Replays**  
+   - View past flights & their routes.  
+   - Rewind & replay specific flights on the map.   -->
+    <div class="flight-history-section">
+        <h2>Flight History & Replays</h2>
+        <div id="flight-history"></div>
+        <div class="history-controls">
+            <button id="rewindBtn" class="history-control-button"><i class="fas fa-fast-backward"></i></button>
+            <button id="replayBtn" class="history-control-button"><i class="fas fa-play"></i></button>
+            <button id="pauseBtn" class="history-control-button"><i class="fas fa-pause"></i></button>
+            <button id="forwardBtn" class="history-control-button"><i class="fas fa-forward"></i></button>
+        </div>
+        <div class="history-list">
+            <ul>
+                <li>Flight 1: LAX to SFO (2024-01-01)</li>
+                <li>Flight 2: JFK to MIA (2024-01-02)</li>
+                <li>Flight 3: ORD to DEN (2024-01-03)</li>
+                <li>Flight 4: LAX to SFO (2024-01-04)</li>
+                <li>Flight 5: JFK to MIA (2024-01-05)</li>
+                <li>Flight 6: ORD to DEN (2024-01-06)</li>
+                <li>Flight 7: LAX to SFO (2024-01-07)</li>
+                <li>Flight 8: JFK to MIA (2024-01-08)</li>
+                <li>Flight 9: ORD to DEN (2024-01-09)</li>
+                <li>Flight 10: LAX to SFO (2024-01-10)</li>
+            </ul>
+        </div>
+        <div class="history-info">
+            <p>Click on a flight to rewind and replay it.</p>
+            <p>Use the rewind button to go back in time.</p>
+            <p>This feature allows you to analyze past flight patterns and optimize routes.</p>
+        </div>
+
+    </div>
+
+    <!-- 4. **🔍 Search & Track a Specific Flight**  
+   - Enter a **flight number** to get its live status.  
+   - Shows its **origin, destination, current location, and speed.**   -->
+    <div class="flight-search-section">
+        <h2>🔍Search & Track a Specific Flight</h2>
+        <div class="search-form">
+            <input type="text" id="flightNumberInput" placeholder="Enter flight number">
+            <input type="text" id="departureInput" placeholder="Enter departure city">
+            <input type="text" id="arrivalInput" placeholder="Enter arrival city">
+            <button id="searchBtn" class="search-button"><i class="fas fa-search"></i></button>
+            <button id="clearBtn" class="clear-button"><i class="fas fa-eraser"></i></button>
+        </div>
+        <div class="search-results">
+            <div id="search-results-list">
+                <!-- THIS IS THE FLIGHT SEARCH RESULTS LIST AS A TABLE   -->
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Flight Number</th>
+                            <th>Departure</th>
+                            <th>Arrival</th>
+                            <th>Current Location</th>
+                            <th>Speed</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>AA123</td>
+                            <td>LAX</td>
+                            <td>SFO</td>
+                            <td>37.7749°N, 122.4194°W</td>
+                            <td>500 mph</td>
+                            <td>On time</td>
+                        </tr>
+                        <tr>
+                            <td>AA123</td>
+                            <td>LAX</td>
+                            <td>SFO</td>
+                            <td>37.7749°N, 122.4194°W</td>
+                            <td>500 mph</td>
+                            <td>On time</td>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <!-- Landing Predictions & Airport Congestion -->
+    <div class="landing-predictions-section">
+        <h2>🛬 Landing Predictions & Airport Congestion</h2>
+        <!-- simulate the landing predictions to update every 5 seconds -->
+        <div id="landing-predictions" class="landing-predictions-list">
+            <h3>Landing Predictions</h3>
+            <p>Flight 1: LAX to SFO (2024-01-01)</p>
+            <p>Flight 2: JFK to MIA (2024-01-02)</p>
+            <p>Flight 3: ORD to DEN (2024-01-03)</p>
+            <p>Flight 4: LAX to SFO (2024-01-04)</p>
+            <p>Flight 5: JFK to MIA (2024-01-05)</p>
+            <p>Flight 6: ORD to DEN (2024-01-06)</p>
+            <p>Flight 7: LAX to SFO (2024-01-07)</p>
+            <p>Flight 8: JFK to MIA (2024-01-08)</p>
+            <p>Flight 9: ORD to DEN (2024-01-09)</p>
+            <p>Flight 10: LAX to SFO (2024-01-10)</p>
+        </div>
+        <!--  -->
+        <div class="airport-congestion">
+            <h3>Current Airport Congestion</h3>
+            <ul>
+                <li>LAX (Los Angeles International Airport)</li>
+                <li>JFK (John F. Kennedy International Airport)</li>
+                <li>ORD (Chicago O'Hare International Airport)</li>
+                <li>SFO (San Francisco International Airport)</li>
+                <li>MIA (Miami International Airport)</li>
+                <li>DFW (Dallas/Fort Worth International Airport)</li>
+                <li>DEN (Denver International Airport)</li>
+                <li>ATL (Hartsfield-Jackson Atlanta International Airport)</li>
+                <li>LAX (Los Angeles International Airport)</li>
+                <li>JFK (John F. Kennedy International Airport)</li>
+                <li>ORD (Chicago O'Hare International Airport)</li>
+                <li>SFO (San Francisco International Airport)</li>
+            </ul>
+        </div>
+        <div class="crowded-airports">
+            <h3> Current Crowded Airports</h3>
+            <ul>
+                <li>LAX (Los Angeles International Airport)</li>
+                <li>JFK (John F. Kennedy International Airport)</li>
+                <li>ORD (Chicago O'Hare International Airport)</li>
+            </ul>
+        </div>
+        <div class="landing-predictions-info">
+            <p>Click on an airport to view detailed congestion data.</p>
+            <p>This information helps you plan your travel and avoid delays.</p>
+        </div>
+    </div>
+
+    <!-- **💡 How it Connects:**  
+- Clicking on any airplane in the **main simulation** can take users to its **detailed flight page** on this analytics screen.  
+- From this page, users can **return to the main simulation** anytime.  
+
+This adds **depth & engagement**, making the simulation feel more like a **real-world air traffic tracking system!** 🚀✈️ -->
+    <script>
+
+        // Initialize the map
+        var map = L.map('heatmap').setView([37.7749, -122.4194], 2);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Initialize the heatmap once
+        var heatmap = L.heatLayer([], {
+            radius: 25,
+            minOpacity: 0.4,
+            maxZoom: 18,
+            blur: 15,
+            gradient: {
+                0.2: 'blue',
+                0.4: 'green',
+                0.6: 'yellow',
+                0.8: 'orange',
+                1.0: 'red'
+            }
+        }).addTo(map);
+
+        // Update the heatmap with new data
+        function simulateFlightData() {
+            var data = [];
+            for (var i = 0; i < 10; i++) {
+                var position = {
+                    lat: Math.random() * 180 - 90,
+                    lng: Math.random() * 360 - 180,
+                    altitude: Math.random() * 10000 + 10000
+                };
+                data.push([position.lat, position.lng, position.altitude]);
+            }
+            heatmap.setLatLngs(data);  // Using setLatLngs instead of setOptions
+        }
+
+        // Update the heatmap every 5 seconds (only once)
+        setInterval(simulateFlightData, 5000);
+
+        // Simulate live stats data
+        function simulateLiveStats() {
+            var totalFlightsValue = Math.floor(Math.random() * 1000 + 500);
+            var activeEmergenciesValue = Math.floor(Math.random() * 20);
+            var averageAltitudeValue = Math.floor(Math.random() * 35000 + 25000);
+            var averageSpeedValue = Math.floor(Math.random() * 200 + 400);
+
+            document.getElementById('totalFlights').textContent = totalFlightsValue;
+            document.getElementById('activeEmergencies').textContent = activeEmergenciesValue;
+            document.getElementById('averageAltitude').textContent = averageAltitudeValue + ' ft';
+            document.getElementById('averageSpeed').textContent = averageSpeedValue + ' mph';
+            document.getElementById('mostCommonDeparture').textContent = ['LAX', 'JFK', 'ORD'][Math.floor(Math.random() * 3)];
+            document.getElementById('mostCommonArrival').textContent = ['SFO', 'MIA', 'DEN'][Math.floor(Math.random() * 3)];
+        }
+
+        // Update the live stats every 2 seconds
+        setInterval(simulateLiveStats, 2000);
+
+        // Initialize flight history
+        var historyList = document.getElementById('flight-history');
+        var rewindBtn = document.getElementById('rewindBtn');
+        var replayBtn = document.getElementById('replayBtn');
+        var pauseBtn = document.getElementById('pauseBtn');
+        var forwardBtn = document.getElementById('forwardBtn');
+
+        // Add event listeners
+        rewindBtn.addEventListener('click', rewindFlight);
+        replayBtn.addEventListener('click', replayFlight);
+        pauseBtn.addEventListener('click', togglePause);
+        forwardBtn.addEventListener('click', forwardFlight);
+
+        // Flight history data
+        var flightHistory = [
+            {
+                flightNumber: 'AA123',
+                departure: 'LAX',
+                arrival: 'SFO',
+                date: '2024-01-01',
+                duration: '2 hours 30 minutes'
+            },
+            {
+                flightNumber: 'UA456',
+                departure: 'JFK',
+                arrival: 'MIA',
+                date: '2024-01-02',
+                duration: '3 hours 15 minutes'
+            },
+            {
+                flightNumber: 'DL789',
+                departure: 'ORD',
+                arrival: 'DEN',
+                date: '2024-01-03',
+                duration: '1 hour 45 minutes'
+            },
+            {
+                flightNumber: 'WN101',
+                departure: 'LAX',
+                arrival: 'SFO',
+                date: '2024-01-04',
+                duration: '2 hours 10 minutes'
+            },
+            {
+                flightNumber: 'B6234',
+                departure: 'JFK',
+                arrival: 'MIA',
+                date: '2024-01-05',
+                duration: '3 hours 20 minutes'
+            },
+            {
+                flightNumber: 'EV345',
+                departure: 'ORD',
+                arrival: 'DEN',
+                date: '2024-01-06',
+                duration: '1 hour 50 minutes'
+            },
+            {
+                flightNumber: 'F9876',
+                departure: 'LAX',
+                arrival: 'SFO',
+                date: '2024-01-07',
+                duration: '2 hours 25 minutes'
+            },
+            {
+                flightNumber: 'AS543',
+                departure: 'JFK',
+                arrival: 'MIA',
+                date: '2024-01-08',
+                duration: '3 hours 30 minutes'
+            },
+            {
+                flightNumber: 'B6234',
+                departure: 'ORD',
+                arrival: 'DEN',
+                date: '2024-01-09',
+                duration: '1 hour 35 minutes'
+            },
+            {
+                flightNumber: 'EV345',
+                departure: 'LAX',
+                arrival: 'SFO',
+                date: '2024-01-10',
+                duration: '2 hours 40 minutes'
+            }
+        ];
+
+        // Function to display flight history
+        function displayFlightHistory() {
+            historyList.innerHTML = '';
+            flightHistory.forEach(function (flight, index) {
+                var li = document.createElement('li');
+                li.textContent = `${flight.flightNumber}: ${flight.departure} to ${flight.arrival} (${flight.date}) - Duration: ${flight.duration}`;
+                historyList.appendChild(li);
+            });
+        }
+
+        // Initialize the flight history
+        displayFlightHistory();
+
+        // Event listeners for history controls
+        rewindBtn.addEventListener('click', rewindFlight);
+        replayBtn.addEventListener('click', replayFlight);
+        pauseBtn.addEventListener('click', togglePause);
+        forwardBtn.addEventListener('click', forwardFlight);
+
+        // Function to rewind the flight
+        function rewindFlight() {
+            // Implement rewind logic here
+            console.log('Rewinding flight...');
+            // get the flight history list
+            var flightHistoryList = document.getElementById('flight-history');
+            // get the first flight
+            var firstFlight = flightHistoryList.firstChild;
+            // remove the first flight
+            flightHistoryList.removeChild(firstFlight);
+            // add the first flight to the end of the list
+            flightHistoryList.appendChild(firstFlight);
+            // update the flight history
+            displayFlightHistory();
+        }
+
+        // Function to replay the flight
+        function replayFlight() {
+            // Implement replay logic here
+            console.log('Replaying flight...');
+            // get the flight history list
+            var flightHistoryList = document.getElementById('flight-history');
+            // get the last flight
+            var lastFlight = flightHistoryList.lastChild;
+            // remove the last flight
+            flightHistoryList.removeChild(lastFlight);
+            // add the last flight to the beginning of the list
+            flightHistoryList.insertBefore(lastFlight, flightHistoryList.firstChild);
+            // update the flight history
+            displayFlightHistory();
+        }
+
+        // Function to pause/resume the flight
+        function togglePause() {
+            // Implement pause/resume logic here
+            console.log('Pausing/resuming flight...');
+            // get the pause button
+            var pauseBtn = document.getElementById('pauseBtn');
+            // toggle the pause button
+            pauseBtn.classList.toggle('active');
+            // get the replay button
+            var replayBtn = document.getElementById('replayBtn');
+            // toggle the replay button
+            replayBtn.classList.toggle('active');
+            // get the forward button
+            var forwardBtn = document.getElementById('forwardBtn');
+            // toggle the forward button
+            forwardBtn.classList.toggle('active');
+            // get the rewind button
+            var rewindBtn = document.getElementById('rewindBtn');
+            // toggle the rewind button
+            rewindBtn.classList.toggle('active');
+        }
+
+        // Function to forward the flight
+        function forwardFlight() {
+            // Implement forward logic here
+            console.log('Forwarding flight...');
+            // get the flight history list
+            var flightHistoryList = document.getElementById('flight-history');
+            // get the first flight
+            var firstFlight = flightHistoryList.firstChild;
+            // remove the first flight
+            flightHistoryList.removeChild(firstFlight);
+            // add the first flight to the end of the list
+            flightHistoryList.appendChild(firstFlight);
+            // update the flight history
+            displayFlightHistory();
+        }
+
+        // function to search for a flight
+        function searchFlight() {
+            console.log('Searching for flight...');
+            // get the flight number from the input
+            var flightNumber = document.getElementById('flightNumberInput').value;
+            // get the departure and arrival from the input
+            var departure = document.getElementById('departureInput').value;
+            var arrival = document.getElementById('arrivalInput').value;
+            // search for the flight
+            console.log(flightNumber, departure, arrival);
+        }
+
+        // add event listener to the search button
+        document.getElementById('searchBtn').addEventListener('click', searchFlight);
+
+        // simulate the landing predictions to update every 5 seconds
+        setInterval(updateLandingPredictions, 2000);
+        // function to update Landing Predictions with random data
+        function updateLandingPredictions() {
+            // ADD SOME music on updating the landing predictions from online source
+
+            console.log('Updating Landing Predictions...');
+            // generate random data for the landing predictions and add it to the landing predictions list
+            var landingPredictions = document.getElementById('landing-predictions');
+            landingPredictions.innerHTML = '';
+            var h3 = document.createElement('h3');
+            h3.textContent = 'Landing Predictions';
+            landingPredictions.appendChild(h3);
+            for (var i = 0; i < 10; i++) {
+                var li = document.createElement('li');
+                li.textContent = `Flight ${i + 1}: ${['LAX', 'JFK', 'ORD'][Math.floor(Math.random() * 3)]} to ${['SFO', 'MIA', 'DEN'][Math.floor(Math.random() * 3)]} (${new Date().toLocaleDateString()})`;
+                landingPredictions.appendChild(li);
+            }
+        }
+        var airportnamemap = {
+            'LAX': 'LAX (Los Angeles International Airport)',
+            'JFK': 'JFK (John F. Kennedy International Airport)',
+            'ORD': 'ORD (Chicago O\'Hare International Airport)',
+            'MIA': 'MIA (Miami International Airport)',
+            'DEN': 'DEN (Denver International Airport)',
+            'ATL': 'ATL (Hartsfield-Jackson Atlanta International Airport)',
+            'SFO': 'SFO (San Francisco International Airport)',
+            'DFW': 'DFW (Dallas/Fort Worth International Airport)',
+        }
+        // simulate the airport congestion to update every 5 seconds
+        setInterval(updateAirportCongestion, 5000);
+        // function to update Airport Congestion with random data
+        function updateAirportCongestion() {
+            console.log('Updating Airport Congestion...');
+            // generate random data for the airport congestion and add it to the airport congestion list
+            var airportCongestion = document.querySelector('.airport-congestion');
+            airportCongestion.innerHTML = '';
+            var h3 = document.createElement('h3');
+            h3.textContent = 'Current Airport Congestion';
+            airportCongestion.appendChild(h3);
+
+            for (var i = 0; i < 10; i++) {
+                var li = document.createElement('li');
+                li.textContent = `${airportnamemap[['LAX', 'JFK', 'ORD', 'ALT', 'DFW', 'DEN', 'SFO', 'MIA'][Math.floor(Math.random() * 8)]]} (${new Date().toLocaleDateString()}) `;
+                airportCongestion.appendChild(li);
+            }
+        }
+
+        // simulate the crowded airports to update every 5 seconds
+        setInterval(updateCrowdedAirports, 5000);
+        // function to update Crowded Airports with random data
+        function updateCrowdedAirports() {
+            console.log('Updating Crowded Airports...');
+            // generate random data for the crowded airports and add it to the crowded airports list
+            var crowdedAirports = document.querySelector('.crowded-airports');
+            var h3 = document.createElement('h3');
+            h3.textContent = 'Current Crowded Airports';
+            crowdedAirports.innerHTML = '';
+            crowdedAirports.appendChild(h3);
+            for (var i = 0; i < 10; i++) {
+                var li = document.createElement('li');
+                li.textContent = `Airport ${i + 1}: ${['LAX', 'JFK', 'ORD'][Math.floor(Math.random() * 3)]} (${new Date().toLocaleDateString()})`;
+                crowdedAirports.appendChild(li);
+            }
+        }
+
+        // function to update the flight search results
+        function updateFlightSearchResults() {
+            console.log('Updating Flight Search Results...');
+            // generate random data for the flight search results and add it to the flight search results list
+            var flightSearchResults = document.querySelector('.search-results');
+            flightSearchResults.innerHTML = '';
+            var h3 = document.createElement('h3');
+            h3.textContent = 'Flight Search Results';
+            flightSearchResults.appendChild(h3);
+            for (var i = 0; i < 10; i++) {
+                var li = document.createElement('li');
+                li.textContent = `Flight ${i + 1}: ${['LAX', 'JFK', 'ORD'][Math.floor(Math.random() * 3)]} to ${['SFO', 'MIA', 'DEN'][Math.floor(Math.random() * 3)]} (${new Date().toLocaleDateString()})`;
+                flightSearchResults.appendChild(li);
+            }
+        }
+        // add event listener to the flight search results
+        document.querySelector('.search-results').addEventListener('click', updateFlightSearchResults);
+
+        // Create a play button for background music
+        var playButton = document.createElement('button');
+        playButton.textContent = '🎵 Play Background Music';
+        playButton.style.position = 'fixed';
+        playButton.style.bottom = '20px';
+        playButton.style.right = '20px';
+        playButton.style.padding = '10px';
+        playButton.style.backgroundColor = 'var(--bg-tertiary)';
+        playButton.style.color = 'var(--accent-primary)';
+        playButton.style.border = '1px solid var(--accent-primary)';
+        playButton.style.cursor = 'pointer';
+        playButton.style.zIndex = '1000';
+        document.body.appendChild(playButton);
+
+        // Add click handler to play music
+        playButton.addEventListener('click', function() {
+            var audio = document.getElementById('backgroundMusic');
+            audio.volume = 0.3;
+            audio.play();
+            playButton.style.display = 'none'; // Hide button after playing
+        });
+
+        // Add progress bar functionality
+        function showProgress(callback) {
+            const overlay = document.querySelector('.progress-overlay');
+            const progressBar = document.querySelector('.progress-bar');
+            const progressText = document.querySelector('.progress-text');
+            const messages = [
+                "INITIALIZING SYSTEMS...",
+                "ESTABLISHING NEURAL LINK...",
+                "INVOKING GEMINI CORE...",
+                "OPTIMIZING PARAMETERS...",
+                "ANALYZING FLIGHT PATTERNS...",
+                "CALCULATING TRAJECTORIES...",
+                "SYNCHRONIZING DATABASES...",
+                "FINALIZING COMPUTATIONS...",
+                "PREPARING RESULTS...",
+                "SYSTEM READY"
+            ];
+            
+            let progress = 0;
+            overlay.style.display = 'flex';
+            
+            const updateProgress = () => {
+                progress += 1;
+                progressBar.style.width = `${progress}%`;
+                
+                // Update message based on progress
+                const messageIndex = Math.floor((progress / 100) * messages.length);
+                if (messageIndex < messages.length) {
+                    progressText.textContent = messages[messageIndex];
+                }
+                
+                if (progress < 100) {
+                    setTimeout(updateProgress, 200); // 20 seconds total duration
+                } else {
+                    setTimeout(() => {
+                        overlay.style.display = 'none';
+                        if (callback) callback();
+                    }, 1000);
+                }
+            };
+            
+            updateProgress();
+        }
+
+        // Modify the search button click handler
+        document.getElementById('searchBtn').addEventListener('click', function() {
+            showProgress(() => {
+                // This callback will run after progress completes
+                searchFlight();
+            });
+        });
+    </script>
+
+    <!-- Add progress overlay HTML -->
+    <div class="progress-overlay">
+        <div class="progress-content">
+            <div class="progress-title">COMMAND CENTER</div>
+            <div class="progress-ascii-art">
+                ╔══════════════╗
+                ║    __|__     ║
+                ║  --(_)--    ║
+                ║     ▲       ║
+                ║  ___/_\___  ║
+                ╚══════════════╝
+            </div>
+            <div class="progress-bar-container">
+                <div class="progress-bar"></div>
+            </div>
+            <div class="progress-text">INITIALIZING SYSTEMS...</div>
+        </div>
+    </div>

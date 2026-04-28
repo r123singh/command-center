@@ -1,0 +1,396 @@
+<!-- Create a real-time airplane spotting simulation by randomly spawning airplanes over the world's busiest airspaces. Each airplane should move independently without visible route lines, following randomized paths. Use an interactive map to display the airplanes, with each one having a unique color. Hovering over an airplane should show its flight number, altitude, speed, and estimated destination. The airplanes should dynamically update their positions as they move across the map. -->
+<!-- Feature: Emergency Events & Diversions
+Randomly trigger emergency scenarios (e.g., bad weather, technical issues, low fuel).
+When an emergency occurs, change the airplane's color (e.g., red for critical).
+Display a notification popup with details:
+Flight number, issue type, and new diverted airport.
+The affected airplane should dynamically change course and reroute to the nearest major airport.
+Add an alert sound effect when an emergency occurs.
+This makes the simulation more engaging and dynamic with unexpected events!  -->
+
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Airplane Spotting Simulation</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-primary: #000000;
+            --bg-secondary: #001a1a;
+            --bg-tertiary: #002b2b;
+            --text-primary: #00ff9d;
+            --text-secondary: #00ccbb;
+            --accent-primary: #00ff9d;
+            --accent-secondary: #0fa;
+            --danger: #ff3366;
+            --warning: #ffaa00;
+            --success: #00ff9d;
+            --border-radius: 2px;
+            --spacing-sm: 8px;
+            --spacing-md: 16px;
+            --spacing-lg: 24px;
+            --grid-line: rgba(0, 255, 157, 0.1);
+        }
+
+        @font-face {
+            font-family: 'VT323';
+            src: url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: 'VT323', monospace;
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+            background-image:
+                linear-gradient(var(--grid-line) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 50px 50px;
+            animation: gridAnimation 15s linear infinite;
+        }
+
+        @keyframes gridAnimation {
+            0% {
+                background-position: 0 0;
+            }
+
+            100% {
+                background-position: 50px 50px;
+            }
+        }
+
+        .dashboard-button {
+            position: fixed;
+            top: var(--spacing-md);
+            left: var(--spacing-md);
+            z-index: 1000;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 2px solid var(--accent-primary);
+            box-shadow: 0 0 10px var(--accent-primary);
+            padding: var(--spacing-sm);
+            border-radius: var(--border-radius);
+            text-decoration: none;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            font-weight: bold;
+            cursor: pointer;
+            opacity: 0.8;
+        }
+
+        .dashboard-button:hover {
+            opacity: 1;
+            transform: scale(1.05);
+        }
+
+        .dashboard-button:active {
+            transform: scale(0.95);
+        }
+
+        .dashboard-button:focus {
+            outline: none;
+            box-shadow: 0 0 10px var(--accent-primary);
+        }
+
+
+
+        #map {
+            height: 600px;
+            width: 100%;
+            border-radius: var(--border-radius);
+            overflow: hidden;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .airplane-marker {
+            cursor: pointer;
+            transition: transform 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+        }
+
+        .airplane-marker:hover {
+            transform: scale(1.2);
+        }
+
+        .airplane-icon {
+            font-size: 24px;
+            transform: rotate(-45deg);
+            text-shadow: 2px 2px 2px rgba(0, 0, 0, 0.2);
+            display: inline-block;
+        }
+
+        .airplane-info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background-color: rgba(255, 255, 255, 0.8);
+            padding: 5px;
+            border-radius: 5px;
+            color: var(--text-primary);
+            font-size: 14px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+
+        }
+
+        .airplane-info h3 {
+            margin: 0;
+            font-size: 14px;
+        }
+
+        .airplane-info p {
+            margin: 0;
+            font-size: 12px;
+        }
+
+        .dashboard-button {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background-color: rgba(255, 255, 255, 0.8);
+            padding: 5px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            text-decoration: none;
+            color: #000;
+        }
+
+        .stellar-button {
+            opacity: 0.8;
+            animation: neonPulse 1.5s ease-in-out infinite;
+        }
+
+        .stellar-button:hover {
+            opacity: 1;
+            transform: scale(1.05);
+            box-shadow: 0 0 20px #00ff9d;
+        }
+
+        .stellar-button:active {
+            transform: scale(0.95);
+        }
+
+        @keyframes neonPulse {
+
+            0%,
+            100% {
+                opacity: 0.8;
+                text-shadow: 0 0 5px #00ff9d, 0 0 10px #00ff9d;
+            }
+
+            50% {
+                opacity: 1;
+                text-shadow: 0 0 10px #00ff9d, 0 0 20px #00ff9d;
+            }
+        }
+
+        .button-container {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: row;
+            gap: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="map"></div>
+        <!-- dashboard button -->
+        <a href="dashboard.html" class="dashboard-button"
+            style="top: auto; bottom: 20px; left: 20px; background: #2d2d2d; color: #00ff00; font-family: 'Courier New', monospace; border: 2px solid #00ff00; text-transform: uppercase; letter-spacing: 1px; transition: all 0.3s ease; padding: 10px 20px; z-index: 1000; text-decoration: none; text-shadow: 0 0 5px #00ff00, 0 0 10px #00ff00;">
+            <div style="display: flex; align-items: center;">
+                <div style="margin-right: 10px; font-size: 20px;">
+                    ┌─────┐
+                    │ ┌─┐ │
+                    │ └─┘ │
+                    └─────┘
+                </div>
+                <div style="font-size: 14px; line-height: 1;">
+                    COMMAND
+                    CENTER
+                </div>
+            </div>
+        </a>
+
+        <!-- stellar optimizer button -->
+        <a href="stellaroptimizer.html" class="stellar-button"
+            style="position: fixed; bottom: 20px; left: 250px; background: #2d2d2d; color: #00ff9d; font-family: 'Courier New', monospace; border: 2px solid #00ff9d; text-transform: uppercase; letter-spacing: 1px; transition: all 0.3s ease; padding: 10px 20px; z-index: 1000; text-decoration: none; text-shadow: 0 0 5px #00ff9d, 0 0 10px #00ff9d; display: flex; align-items: center; margin-left: 500px;">
+            <div style="display: flex; align-items: center;">
+                <div style="margin-right: 10px; font-size: 20px;">
+                    ╔═══╗
+                    ║▀▀▀║
+                    ║[ ]║
+                    ╚═══╝
+                </div>
+                <div style="font-size: 14px; line-height: 1;">
+                    STELLAR
+                    OPTIMIZER
+                </div>
+            </div>
+        </a>
+    <button class="toggle-dark-mode-button"
+        style="position: fixed; top: 20px; right: 20px; z-index: 1000; background: var(--bg-secondary); color: var(--text-primary); border: 2px solid var(--accent-primary); box-shadow: 0 0 10px var(--accent-primary); padding: var(--spacing-sm); border-radius: var(--border-radius); text-decoration: none; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; font-weight: bold; cursor: pointer; opacity: 0.8;">
+        <i class="fa-solid fa-moon"></i>
+    </button>
+    <!-- toglle music button next to the dark mode button -->
+    <button class="toggle-music-button"
+        style="position: fixed; top: 20px; right: 100px; z-index: 1000; background: var(--bg-secondary); color: var(--text-primary); border: 2px solid var(--accent-primary); box-shadow: 0 0 10px var(--accent-primary); padding: var(--spacing-sm); border-radius: var(--border-radius); text-decoration: none; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; font-weight: bold; cursor: pointer; opacity: 0.8;">
+        <i class="fa-solid fa-music"></i>
+        <audio id="backgroundMusic" src="command_center.mp3"></audio>
+    </button>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.js"></script>
+    <script>
+        // Create a Leaflet map
+        var map = L.map('map').setView([30, 0], 2);
+
+        // Add a tile layer
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        // Create a marker for each airplane
+        var airplanes = [];
+        var colors = ['red', 'blue', 'green', 'yellow', 'purple', 'orange'];
+        var flightNumbers = ['AA123', 'UA456', 'DL789', 'BA101', 'AF202', 'QF303'];
+        var destinations = ['Los Angeles', 'New York', 'Chicago', 'Miami', 'San Francisco', 'Seattle'];
+        var emergencyTypes = ['Bad Weather', 'Technical Issues', 'Low Fuel'];
+        var divertedAirports = ['LAX', 'JFK', 'ORD', 'MIA', 'SFO', 'SEA'];
+        var emergencyProbability = 0.1; // 10% chance of emergency
+
+
+        function createAirplane(lat, lon) {
+            var color = colors[Math.floor(Math.random() * colors.length)];
+            var flightNumber = flightNumbers[Math.floor(Math.random() * flightNumbers.length)];
+            var altitude = Math.floor(Math.random() * 10000);
+            var speed = Math.floor(Math.random() * 200);
+            var destination = destinations[Math.floor(Math.random() * destinations.length)];
+            var hasEmergency = Math.random() < emergencyProbability;
+            var emergency = hasEmergency ? emergencyTypes[Math.floor(Math.random() * emergencyTypes.length)] : 'None';
+
+            var marker = L.marker([lat, lon], {
+                icon: L.divIcon({
+                    className: 'airplane-marker',
+                    html: `<i class="fa-solid fa-plane airplane-icon" style="color: ${color};" data-emergency="${emergency}"></i>`,
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
+                })
+            }).addTo(map);
+
+            marker.bindPopup(`
+                <h3>${flightNumber}</h3>
+                <p>Altitude: ${altitude} feet</p>
+                <p>Speed: ${speed} mph</p>
+                <p>Destination: ${destination}</p>
+                <p class="emergency">Emergency: ${emergency}</p>
+            `);
+
+            marker.on('mouseover', function () {
+                marker.openPopup();
+            });
+
+            marker.on('mouseout', function () {
+                marker.closePopup();
+            });
+
+            // Store the original color
+            marker.originalColor = color;
+            airplanes.push(marker);
+        }
+
+        // Create 100 airplanes
+        for (var i = 0; i < 100; i++) {
+            var lat = Math.random() * 180 - 90;
+            var lon = Math.random() * 360 - 180;
+            createAirplane(lat, lon);
+        }
+
+        // Update airplane positions
+        function updateAirplanePositions() {
+            for (var i = 0; i < airplanes.length; i++) {
+                var airplane = airplanes[i];
+                var position = airplane.getLatLng();
+                var newPosition = [position.lat + Math.random() * 0.01 - 0.005, position.lng + Math.random() * 0.01 - 0.005];
+                airplane.setLatLng(newPosition);
+            }
+        }
+
+        // Check for emergencies and handle them
+        function checkForEmergencies() {
+            for (var i = 0; i < airplanes.length; i++) {
+                var airplane = airplanes[i];
+                var popup = airplane.getPopup();
+                if (!popup) continue;
+
+                var content = popup.getContent();
+                var tempDiv = document.createElement('div');
+                tempDiv.innerHTML = content;
+                var emergencyElement = tempDiv.querySelector('.emergency');
+
+                if (emergencyElement) {
+                    var emergencyText = emergencyElement.textContent.split(': ')[1];
+                    var icon = airplane.getElement().querySelector('.airplane-icon');
+                    if (emergencyText === 'Bad Weather') {
+                        icon.style.color = 'red';
+                    } else if (emergencyText === 'Technical Issues') {
+                        icon.style.color = 'orange';
+                    } else if (emergencyText === 'Low Fuel') {
+                        icon.style.color = 'yellow';
+                    } else {
+                        icon.style.color = airplane.originalColor;
+                    }
+                }
+            }
+        }
+
+        // Update airplane positions every 100 milliseconds
+        setInterval(updateAirplanePositions, 100);
+        setInterval(checkForEmergencies, 1000); // Check for emergencies every second
+
+        // display the dashboard button as circular icon with a border and a shadow with a hover effect
+        document.querySelector('.dashboard-button').addEventListener('mouseover', function () {
+            this.style.border = '2px solid #000';
+            this.style.boxShadow = '0 0 10px rgba(0, 0, 0, 0.1)';
+        });
+        document.querySelector('.dashboard-button').addEventListener('mouseout', function () {
+            this.style.border = 'none';
+            this.style.boxShadow = 'none';
+        });
+        document.querySelector('.dashboard-button').addEventListener('click', function () {
+            window.location.href = 'dashboard.html';
+        });
+
+        // toggle dark mode map view on clicking on small retro style plane like button in the top left corner
+        document.querySelector('.toggle-dark-mode-button').addEventListener('click', function () {
+            // change the map style to dark mode
+            map.setStyle('dark');
+            map.setZoom(2);
+        });
+        // toggle music button
+        document.querySelector('.toggle-music-button').addEventListener('click', function () {
+            var audio = document.getElementById('backgroundMusic');
+            if (audio.paused) {
+                audio.play();
+            } else {
+                audio.pause();
+            }
+        });
+    </script>
+</body>
+
+</html>
